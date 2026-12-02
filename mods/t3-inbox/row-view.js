@@ -134,7 +134,7 @@ export function inboxRowView(view, t, model, actions, drag) {
     // The state or the time, faded out on hover where Settle fades in over it, as T3's corner.
     const word = running(a)
         ? fact.waiting
-          ? pill(t.muted, svg("mods/t3-inbox/icons/circle-pause.svg").size(16).flex_none().text_color(t.muted),
+          ? pill(t.ansi6, svg("mods/t3-inbox/icons/circle-pause.svg").size(16).flex_none().text_color(t.ansi6),
             "Waiting", started(a) > 0 && started(a) < Infinity ? took(started(a), now) : null)
           : pill(t.working, svg("mods/t3-inbox/icons/circle-dashed.svg").size(16).flex_none().text_color(t.working),
             "Working", started(a) > 0 && started(a) < Infinity ? took(started(a), now) : null)
