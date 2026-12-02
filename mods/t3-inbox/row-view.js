@@ -92,6 +92,8 @@ export function inboxRowView(view, t, model, actions, drag) {
   };
 
   // `ghost`: the copy that follows the pointer, drawn without handlers or ids the list already uses.
+  // Claude Code's own colour for running shells (its status line's "1 shell"), not the theme's paler cyan; darker on light.
+  const waitColor = () => (settings().dark === false ? "#0a8a8a" : "#00cccc");
   const card = (a, ghost) => {
     const st = state(a), on = viewing(a);
     const fact = facts(a), { machine, branch, attention, failed } = fact;
@@ -134,7 +136,7 @@ export function inboxRowView(view, t, model, actions, drag) {
     // The state or the time, faded out on hover where Settle fades in over it, as T3's corner.
     const word = running(a)
         ? fact.waiting
-          ? pill(t.ansi6, svg("mods/t3-inbox/icons/circle-pause.svg").size(16).flex_none().text_color(t.ansi6),
+          ? pill(waitColor(), svg("mods/t3-inbox/icons/circle-pause.svg").size(16).flex_none().text_color(waitColor()),
             "Waiting", started(a) > 0 && started(a) < Infinity ? took(started(a), now) : null)
           : pill(t.working, svg("mods/t3-inbox/icons/circle-dashed.svg").size(16).flex_none().text_color(t.working),
             "Working", started(a) > 0 && started(a) < Infinity ? took(started(a), now) : null)
@@ -173,7 +175,7 @@ export function inboxRowView(view, t, model, actions, drag) {
     // T3's card row, 8 in, not T3's 10, so its words and icons end where the buttons' icons above do (t3-tokens「规则」R3).
     const base = v_flex().id(`${ghost ? "ghost-" : ""}card-${a.address}`).px(8).py(8).flex_none().rounded(6)
       // A working row recedes until it's hovered or in view, as T3's.
-      .when(!ghost, (el) => el.opacity(running(a) && !woke(a) && !on && !over ? 0.7 : 1).transition("opacity", MOTION));
+      .when(!ghost, (el) => el.opacity(running(a) && !fact.waiting && !woke(a) && !on && !over ? 0.7 : 1).transition("opacity", MOTION));
     return (ghost ? base : row(base, a, details).role("button").accessibility_label(title(a)).on_hover(hover(a)).when(Boolean(menuMod), context(a))
       .on_click(open(a)).on_size_change((size) => { view.cardH = size.height / zoom; }))
       .when(on, (el) => el.bg(t.selected))
