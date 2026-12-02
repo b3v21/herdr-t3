@@ -12,7 +12,9 @@ export function inboxFacts(term, ps, sp) {
     const failed = own?.status === "error";
     const attention = failed ? "Failed" : kind === "permission" ? "Approval" : kind === "question" ? "Input" : null;
     const hasError = failed && typeof report?.msg === "string" && Boolean(report.msg.trim());
-    const facts = { machine, cwd: !a.mod ? pane?.cwd ?? null : null, branch: pane?.branch ?? null, attention, failed, hasError };
+    // Claude Code keeps reporting working after its turn while background work runs ("1 shell still running").
+    const waiting = own?.status === "working" && typeof report?.msg === "string" && /\bstill running\s*$/i.test(report.msg);
+    const facts = { machine, cwd: !a.mod ? pane?.cwd ?? null : null, branch: pane?.branch ?? null, attention, failed, hasError, waiting };
     memo.set(a.address, facts);
     return facts;
   };

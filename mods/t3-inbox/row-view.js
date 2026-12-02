@@ -133,8 +133,11 @@ export function inboxRowView(view, t, model, actions, drag) {
     // Lifted, or marked by a sweep, the corner says what letting go will do instead.
     // The state or the time, faded out on hover where Settle fades in over it, as T3's corner.
     const word = running(a)
-        ? pill(t.working, svg("mods/t3-inbox/icons/circle-dashed.svg").size(16).flex_none().text_color(t.working),
-          "Working", started(a) > 0 && started(a) < Infinity ? took(started(a), now) : null)
+        ? fact.waiting
+          ? pill(t.muted, svg("mods/t3-inbox/icons/circle-pause.svg").size(16).flex_none().text_color(t.muted),
+            "Waiting", started(a) > 0 && started(a) < Infinity ? took(started(a), now) : null)
+          : pill(t.working, svg("mods/t3-inbox/icons/circle-dashed.svg").size(16).flex_none().text_color(t.working),
+            "Working", started(a) > 0 && started(a) < Infinity ? took(started(a), now) : null)
         : st === "blocked"
           ? pill(failed ? t.ansi1 : t.blocked, statusMark("mods/t3-inbox", t, failed ? "error" : "blocked", 16), attention ?? "Needs you", null)
           : wokeMark
