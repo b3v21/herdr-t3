@@ -1,6 +1,6 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex, Popup } from "gpui-base";
-import { settings, props } from "herdr";
+import { settings, props, exec } from "herdr";
 import { namer } from "./name.js";
 import { projectMark } from "./project.js";
 import { glow, tip, tipMark, keyOf } from "./tip.js";
@@ -15,6 +15,7 @@ import { ago } from "./row-model.js";
 import { openMenu } from "./menu.js";
 import { button, radiusOf } from "./button.js";
 import { worktreeLabel } from "./worktree.js";
+import { pullLabel } from "./git-status.js";
 
 // The settle key: the layout's tab bar holds it; a standalone Inbox, its own command.
 const settleKey = () => keyOf("t3-tabs.settle") ? "t3-tabs.settle" : "t3-inbox.settle";
@@ -32,6 +33,8 @@ export function inboxRowView(view, t, model, actions, drag) {
   const zoom = Number(settings()?.zoom) || 1;
   const title = namer({ terminals: model.all, spaces: sp });
   const checkouts = view.worktrees.frame();
+  const statuses = props()?.gitStatus ? view.gitStatus.frame() : null;
+  const turns = new Map(model.all.map((k) => [k.address, Number(k.turn) || 0]));
   const hover = (a) => (on, cx) => {
     if (on) { view.hovered = a.address; detailsFor(view, a.address, cx); }
     else if (view.hovered === a.address) { view.hovered = null; detailsFor(view, null, cx); }
@@ -94,10 +97,37 @@ export function inboxRowView(view, t, model, actions, drag) {
   // `ghost`: the copy that follows the pointer, drawn without handlers or ids the list already uses.
   // Claude Code's own colour for running shells (its status line's "1 shell"), not the theme's paler cyan; darker on light.
   const waitColor = () => (settings().dark === false ? "#0a8a8a" : "#00cccc");
+  const PULL = {
+    OPEN: ["git-pull-request.svg", t.ansi2], DRAFT: ["git-pull-request-draft.svg", t.muted],
+    MERGED: ["git-merge.svg", t.ansi5], CLOSED: ["git-pull-request-closed.svg", t.ansi1],
+  };
+  // The checkout's uncommitted changes and its branch's pull request, after the branch (props.gitStatus).
+  const gitMarks = (a, fact, ghost) => {
+    const s = statuses?.get(fact, !ghost);
+    if (!s || (s.changes == null && !s.pull)) return null;
+    let row = h_flex().gap(6).flex_none().items_center();
+    const mark = (id, label, el) => ghost ? el : tipMark(view, t, `${id}-${a.address}`, label, div().role("image").accessibility_label(label).child(el), { delay });
+    if (s.changes > 0) row = row.child(mark("changes", `${s.changes} uncommitted ${s.changes === 1 ? "change" : "changes"}`,
+      h_flex().gap(3).items_center().text_color(t.ansi3).child(div().size(6).rounded_full().bg(t.ansi3)).child(String(s.changes))));
+    else if (s.changes === 0) row = row.child(mark("clean", "Clean: everything is committed",
+      svg("mods/t3-inbox/icons/check.svg").size(12).flex_none().text_color(t.muted)));
+    if (s.pull) {
+      const { pull } = s, [icon, color] = PULL[pull.state] ?? PULL.OPEN, label = pullLabel(pull), id = `pull-${a.address}`;
+      const body = h_flex().gap(3).items_center().text_color(color)
+        .child(svg(`mods/t3-inbox/icons/${icon}`).size(12).flex_none().text_color(color)).child(`#${pull.number}`)
+        .when(pull.state === "OPEN" && pull.review === "APPROVED", (el) => el.child(svg("mods/t3-inbox/icons/check.svg").size(12).flex_none().text_color(t.ansi2)))
+        .when(pull.state === "OPEN" && pull.review === "CHANGES_REQUESTED", (el) => el.child(div().font_medium().text_color(t.ansi1).child("!")));
+      row = row.child(ghost || !pull.url ? body : tip(view, t, id, label, stop(view, t, id, body.id(id).hover((st) => st.underline()).on_hover(glow(view, id))
+        .role("link").accessibility_label(label)
+        .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+        .on_click((_e, cx) => { cx.stop_propagation(); exec("open", [pull.url]).catch(() => {}); }), 4), { delay }));
+    }
+    return row;
+  };
   const card = (a, ghost) => {
     const st = state(a), on = viewing(a);
     const fact = facts(a), { machine, branch, attention, failed } = fact;
-    const linked = checkouts.get(fact, !ghost);
+    const linked = checkouts.get(fact, !ghost), git = gitMarks(a, fact, ghost);
     const pic = programIcon(a.program, 14, t.muted);
     // Snooze is offered for anything not needing the person, working too, as T3's. A failed turn counts as needing them
     // here, and a mod pane has no terminal to hold the label.
@@ -145,7 +175,10 @@ export function inboxRowView(view, t, model, actions, drag) {
           : wokeMark
             || (st === "done"
               ? pill(t.ansi2, svg("mods/t3-inbox/icons/circle-check.svg").size(16).flex_none().text_color(t.ansi2), "Done")
-              : div().id(`state-${a.address}`).flex_none().child(since(a) > 0 ? ago(since(a), now) : ""));
+              // Finished and already seen: still Done, but quiet, with how long ago.
+              : turns.get(a.address) > 0
+                ? pill(t.muted, svg("mods/t3-inbox/icons/circle-check.svg").size(16).flex_none().text_color(t.muted), "Done", since(a) > 0 ? ago(since(a), now) : null)
+                : div().id(`state-${a.address}`).flex_none().child(since(a) > 0 ? ago(since(a), now) : ""));
     // Still at work when it wakes, it says both, as T3's row; hovered, Woke stays and Working makes way.
     const status = running(a) && wokeMark ? h_flex().gap(4).flex_none().items_center().when(!acting, (el) => el.child(word)).child(wokeMark) : word;
     // T3's align="end" with its flip, here since Popover only clamps: right edges together if the menu fits left of the clock, else out over the sidebar.
@@ -186,7 +219,9 @@ export function inboxRowView(view, t, model, actions, drag) {
         .when(pins.includes(a.address) && (!ghost || plan?.section === "pinned" || !plan), (el) => el.child(pin(a, ghost)))
         .child(div().flex_1().min_w(0).truncate().child(a.space_name ?? ""))
         .child(corner))
-      .child(h_flex().h(20).mt(4).gap(6).items_center()
+      .child(h_flex().h(20).mt(4).gap(6).items_center().relative()
+        // Unread: a dot in the card's left margin, by the title.
+        .when(st === "done", (el) => el.child(div().when(!ghost, (d) => d.id(`unread-${a.address}`)).absolute().left(-7).top(7).size(6).rounded_full().bg(t.ansi2)))
         .child(div().flex_1().min_w(0).truncate().text_size(14).when(leads, (el) => el.font_medium())
           .text_color(leads || over || swept(a) ? t.foreground : t.muted).child(title(a)))
         // Marks go on the third line when there is one, as in T3, so the title keeps its whole line.
@@ -195,6 +230,7 @@ export function inboxRowView(view, t, model, actions, drag) {
         .when(Boolean(linked), (m) => m.child(worktreeMark(a, linked, branch, ghost)))
         // T3's MiddleTruncate: a branch's start and end tell it apart.
         .child(div().flex_1().min_w(0).overflow_hidden().whitespace_nowrap().text_ellipsis_middle().child(branch))
+        .when(Boolean(git), (m) => m.child(git))
         .when(Boolean(marks), (m) => m.child(marks))))
       .when(!ghost, (el) => stop(view, t, `card-${a.address}`, el));
   };
@@ -238,5 +274,5 @@ export function inboxRowView(view, t, model, actions, drag) {
   };
 
 
-  return { card, slim, flushCheckouts: checkouts.flush };
+  return { card, slim, flushCheckouts: (cx) => { checkouts.flush(cx); statuses?.flush(cx); } };
 }

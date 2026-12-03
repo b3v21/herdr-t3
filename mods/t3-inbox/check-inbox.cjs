@@ -1166,6 +1166,52 @@ test("compact Search drops the Worktree queue and ignores late checkout results"
   assert.equal(calls[2].cwd, "/linked");
 });
 
+test("a finished agent says Done either way: unread in colour with a dot, seen quietly; one that never ran says neither", () => {
+  const f = fixture(); f.add("A", "done"); f.add("B", "idle"); f.add("C", "idle");
+  f.terms[1].turn = 1;
+  f.render();
+  assert.ok(texts(find(f.tree, "state-A")).includes("Done"));
+  assert.ok(find(f.tree, "unread-A"), "unread has the dot");
+  assert.ok(texts(find(f.tree, "state-B")).includes("Done"), "seen is still Done");
+  assert.equal(find(f.tree, "unread-B"), null, "seen has no dot");
+  assert.ok(!texts(find(f.tree, "state-C")).includes("Done"), "nothing finished yet");
+});
+
+test("with gitStatus, a card's branch line shows uncommitted changes and its branch's pull request, not the trunk's", async () => {
+  const f = fixture(), calls = [];
+  f.context.props = () => ({ gitStatus: true });
+  f.add("A"); f.add("B"); f.add("C");
+  f.context.panes = () => [{ pane: "A", cwd: "/a", branch: "topic" }, { pane: "B", cwd: "/b", branch: "main" }, { pane: "C", cwd: "/c", branch: "gone" }];
+  const pulls = { topic: [{ number: 7, state: "MERGED", url: "u7" }, { number: 9, state: "OPEN", isDraft: false, reviewDecision: "APPROVED", url: "u9", title: "Nine" }] };
+  f.context.exec = async (cmd, args, { cwd }) => {
+    calls.push([cmd, cwd, args.includes("status") ? "status" : args[0]]);
+    if (cmd === "gh") return pulls[args[args.indexOf("--head") + 1]] ? { code: 0, stdout: JSON.stringify(pulls[args[args.indexOf("--head") + 1]]), stderr: "" } : { code: 1, stdout: "", stderr: "no gh" };
+    if (args.includes("status")) return { code: 0, stdout: cwd === "/a" ? " M x\n?? y/\n" : "", stderr: "" };
+    return { code: 1, stdout: "", stderr: "" }; // not a linked worktree
+  };
+  f.render(); assert.ok(!calls.some(([cmd]) => cmd === "gh"), "nothing during render");
+  f.render(); f.flush(); for (let i = 0; i < 8; i++) await new Promise(setImmediate); f.render();
+  assert.ok(texts(find(f.tree, "changes-A")).includes("2"));
+  assert.ok(find(f.tree, "clean-B"), "a clean checkout says so");
+  assert.ok(texts(find(f.tree, "pull-A")).includes("#9"), "the open one, not the newer-numbered merged one");
+  assert.ok(!calls.some(([cmd, cwd]) => cmd === "gh" && cwd === "/b"), "the trunk's pull requests aren't looked up");
+  assert.equal(find(f.tree, "pull-C"), null, "a failed lookup shows nothing");
+  const n = calls.length;
+  f.render(); f.flush(); await new Promise(setImmediate);
+  assert.equal(calls.length, n, "redraws reuse what was read");
+  assert.equal(f.context.pullLabel({ number: 9, state: "OPEN", review: "CHANGES_REQUESTED", title: "Nine" }), "PR #9 · Open · Changes requested: Nine");
+  assert.equal(f.context.pickPull([{ number: 3, state: "OPEN", isDraft: true }]).state, "DRAFT");
+  assert.equal(f.context.pickPull([]), null);
+});
+
+test("without gitStatus, cards ask git and gh nothing new", async () => {
+  const f = fixture(), calls = [];
+  f.add("A"); f.context.panes = () => [{ pane: "A", cwd: "/a", branch: "topic" }];
+  f.context.exec = async (cmd, args) => { calls.push([cmd, args]); return { code: 1, stdout: "", stderr: "" }; };
+  f.render(); f.render(); f.flush(); for (let i = 0; i < 4; i++) await new Promise(setImmediate); f.render();
+  assert.ok(!calls.some(([cmd, args]) => cmd === "gh" || args.includes("status")));
+});
+
 test("remote machine names stay in hover details; only Inbox cards carry a mark", () => {
   for (const mode of lists ? ["inbox", "agents"] : ["inbox"]) {
     const f = fixture(); f.add("m1/A", "blocked");

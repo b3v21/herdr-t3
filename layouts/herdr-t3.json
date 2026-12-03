@@ -55,7 +55,7 @@
             {
               "id": "inbox",
               "type": "block",
-              "content": { "mod": "t3-inbox", "props": { "newMenu": "t3-new-menu", "home": "t3-tabs.home", "menu": "t3-menu" } }
+              "content": { "mod": "t3-inbox", "props": { "newMenu": "t3-new-menu", "home": "t3-tabs.home", "menu": "t3-menu", "gitStatus": true } }
             }
           ]
         },
