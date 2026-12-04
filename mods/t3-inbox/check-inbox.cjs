@@ -1191,8 +1191,8 @@ test("with gitStatus, a card's branch line shows uncommitted changes and its bra
   };
   f.render(); assert.ok(!calls.some(([cmd]) => cmd === "gh"), "nothing during render");
   f.render(); f.flush(); for (let i = 0; i < 8; i++) await new Promise(setImmediate); f.render();
-  assert.ok(texts(find(f.tree, "changes-A")).includes("2"));
-  assert.ok(find(f.tree, "clean-B"), "a clean checkout says so");
+  assert.ok(texts(find(f.tree, "changes-A")).includes("2 changed"));
+  assert.ok(texts(find(f.tree, "clean-B")).includes("Clean"), "a clean checkout says so");
   assert.ok(texts(find(f.tree, "pull-A")).includes("#9"), "the open one, not the newer-numbered merged one");
   assert.ok(!calls.some(([cmd, cwd]) => cmd === "gh" && cwd === "/b"), "the trunk's pull requests aren't looked up");
   assert.equal(find(f.tree, "pull-C"), null, "a failed lookup shows nothing");

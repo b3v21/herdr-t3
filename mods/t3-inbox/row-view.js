@@ -108,9 +108,9 @@ export function inboxRowView(view, t, model, actions, drag) {
     let row = h_flex().gap(6).flex_none().items_center();
     const mark = (id, label, el) => ghost ? el : tipMark(view, t, `${id}-${a.address}`, label, div().role("image").accessibility_label(label).child(el), { delay });
     if (s.changes > 0) row = row.child(mark("changes", `${s.changes} uncommitted ${s.changes === 1 ? "change" : "changes"}`,
-      h_flex().gap(3).items_center().text_color(t.ansi3).child(div().size(6).rounded_full().bg(t.ansi3)).child(String(s.changes))));
+      h_flex().gap(4).items_center().text_color(t.ansi3).child(div().size(6).rounded_full().bg(t.ansi3)).child(`${s.changes} changed`)));
     else if (s.changes === 0) row = row.child(mark("clean", "Clean: everything is committed",
-      svg("mods/t3-inbox/icons/check.svg").size(12).flex_none().text_color(t.muted)));
+      h_flex().gap(3).items_center().text_color(t.ansi2).child(svg("mods/t3-inbox/icons/check.svg").size(12).flex_none().text_color(t.ansi2)).child("Clean")));
     if (s.pull) {
       const { pull } = s, [icon, color] = PULL[pull.state] ?? PULL.OPEN, label = pullLabel(pull), id = `pull-${a.address}`;
       const body = h_flex().gap(3).items_center().text_color(color)
