@@ -219,9 +219,8 @@ export function inboxRowView(view, t, model, actions, drag) {
         .when(pins.includes(a.address) && (!ghost || plan?.section === "pinned" || !plan), (el) => el.child(pin(a, ghost)))
         .child(div().flex_1().min_w(0).truncate().child(a.space_name ?? ""))
         .child(corner))
-      .child(h_flex().h(20).mt(4).gap(6).items_center().relative()
-        // Unread: a dot in the card's left margin, by the title.
-        .when(st === "done", (el) => el.child(div().when(!ghost, (d) => d.id(`unread-${a.address}`)).absolute().left(-7).top(7).size(6).rounded_full().bg(t.ansi2)))
+      .child(h_flex().h(20).mt(4).gap(6).items_center()
+        .when(st === "done", (el) => el.child(div().when(!ghost, (d) => d.id(`unread-${a.address}`)).flex_none().size(6).rounded_full().bg(t.ansi2)))
         .child(div().flex_1().min_w(0).truncate().text_size(14).when(leads, (el) => el.font_medium())
           .text_color(leads || over || swept(a) ? t.foreground : t.muted).child(title(a)))
         // Marks go on the third line when there is one, as in T3, so the title keeps its whole line.
